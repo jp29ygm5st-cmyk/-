@@ -590,18 +590,44 @@ body { background: var(--bg); color: var(--text); font-family: var(--font); font
 <script>
 'use strict';
 
+// ── Persistence ─────────────────────────────────────────
+const STORAGE_KEY = 'reservationManagerData_v1';
+
+function loadData() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw);
+  } catch(e) {
+    console.warn('Load failed:', e);
+    return null;
+  }
+}
+
+function saveData() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      tables, reservations, courses, uid
+    }));
+  } catch(e) {
+    console.warn('Save failed:', e);
+  }
+}
+
+const _saved = loadData();
+
 // ── State ──────────────────────────────────────────────
-let tables = [
+let tables = _saved?.tables || [
   { id:1, name:'A-1', cap:2 },
   { id:2, name:'A-2', cap:2 },
   { id:3, name:'B-1', cap:4 },
   { id:4, name:'B-2', cap:4 },
   { id:5, name:'C-1', cap:6 },
 ];
-let reservations = [];
+let reservations = _saved?.reservations || [];
 let selectedDate = new Date();
 let editingId    = null;
-let uid = 20;
+let uid = _saved?.uid || 20;
 let currentView  = 'list';
 let editingCourseId = null;
 let calViewDate = new Date(); // カレンダーで表示中の年月
@@ -670,7 +696,7 @@ function renderCalSheet() {
 }
 
 // コースマスタ
-let courses = [
+let courses = _saved?.courses || [
   { id:101, name:'おまかせコース', price:8000, duration:120, note:'' },
   { id:102, name:'ライトコース',   price:5000, duration:90,  note:'アレルギー対応可' },
 ];
@@ -711,6 +737,7 @@ function render() {
   renderList();
   renderTimeline();
   renderTables();
+  saveData();
 }
 
 function renderSummary() {
@@ -1028,13 +1055,13 @@ function addTbl(){
   if(!name){ $('newTblName').focus(); return; }
   if(tables.find(t=>t.name===name)){ alert('同じ名前のテーブルがあります'); return; }
   tables.push({id:uid++,name,cap:parseInt($('newTblCap').value)});
-  $('newTblName').value=''; renderTblMgr();
+  $('newTblName').value=''; renderTblMgr(); saveData();
 }
 function removeTbl(id){
   const hasRes=reservations.some(r=>r.tableId===id);
   if(hasRes&&!confirm('このテーブルには予約があります。削除しますか？')) return;
   if(hasRes) reservations=reservations.filter(r=>r.tableId!==id);
-  tables=tables.filter(t=>t.id!==id); renderTblMgr();
+  tables=tables.filter(t=>t.id!==id); renderTblMgr(); saveData();
 }
 
 // ── Course Manager ───────────────────────────────────────
@@ -1099,6 +1126,7 @@ function saveCourse() {
   }
   cancelEditCourse();
   renderCourseMgr();
+  saveData();
 }
 
 function removeCourse(id) {
@@ -1108,6 +1136,7 @@ function removeCourse(id) {
   }
   courses = courses.filter(c => c.id !== id);
   renderCourseMgr();
+  saveData();
 }
 
 // タブ切り替え
